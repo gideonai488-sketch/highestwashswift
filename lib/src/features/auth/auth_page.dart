@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../core/app_error.dart';
+
 class AuthPage extends StatefulWidget {
   const AuthPage({super.key});
   @override
@@ -21,11 +23,22 @@ class _AuthPageState extends State<AuthPage> {
   bool verified = false;
 
   Future<void> submit() async {
-    final auth = Supabase.instance.client.auth;
-    if (signup) {
-      await auth.signUp(email: email.text, password: password.text);
-    } else {
-      await auth.signInWithPassword(email: email.text, password: password.text);
+    try {
+      final auth = Supabase.instance.client.auth;
+      if (signup) {
+        final res = await auth.signUp(email: email.text, password: password.text);
+        if (res.session == null && mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Check your email to confirm account.')));
+        }
+      } else {
+        await auth.signInWithPassword(email: email.text, password: password.text);
+        final uid = Supabase.instance.client.auth.currentUser?.id;
+        if (uid != null) {
+          await Supabase.instance.client.from('user_roles').upsert({'user_id': uid, 'role': 'customer'});
+        }
+      }
+    } catch (e) {
+      if (mounted) showAppError(context, e);
     }
   }
 
